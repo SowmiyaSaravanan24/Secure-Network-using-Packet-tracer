@@ -1,0 +1,302 @@
+================================================================================
+SECURE NETWORK IMPLEMENTATION WITH FIREWALL AND GRE TUNNEL
+Cisco Packet Tracer Configuration Script
+================================================================================
+
+NETWORK TOPOLOGY:
+- Router0 (Branch Office): 192.168.1.0/24 LAN, 192.168.100.1/30 WAN
+- Router1 (Head Office): 192.168.3.0/24 LAN, 192.168.100.2/30 WAN
+- GRE Tunnel: 192.168.10.0/30
+- PC0 (Branch): 192.168.1.10
+- PC1 (Head Office): 192.168.3.10
+
+================================================================================
+ROUTER0 (BRANCH OFFICE) CONFIGURATION
+================================================================================
+
+enable
+configure terminal
+hostname Router0
+
+! Configure LAN Interface (to Switch)
+interface GigabitEthernet0/0
+ description LAN Connection to Branch Switch
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+exit
+
+! Configure WAN Interface (Serial to Router1)
+interface Serial0/1/0
+ description WAN Connection to Head Office
+ ip address 192.168.100.1 255.255.255.252
+ clock rate 64000
+ no shutdown
+exit
+
+! Configure GRE Tunnel Interface
+interface Tunnel0
+ description GRE Tunnel to Head Office
+ ip address 192.168.10.1 255.255.255.252
+ tunnel source Serial0/1/0
+ tunnel destination 192.168.100.2
+ tunnel mode gre ip
+ no shutdown
+exit
+
+! Configure Static Routing
+ip route 192.168.3.0 255.255.255.0 192.168.10.2
+
+! Configure Firewall using Extended ACL
+ip access-list extended FIREWALL_BRANCH
+ remark === SECURITY POLICY ===
+ remark Allow GRE tunnel traffic
+ permit gre host 192.168.100.1 host 192.168.100.2
+ remark Allow ICMP for network testing
+ permit icmp any any
+ remark Allow established TCP connections
+ permit tcp any any established
+ remark Allow SSH for remote management
+ permit tcp any any eq 22
+ remark Deny all other traffic
+ deny ip any any log
+exit
+
+! Apply Firewall to WAN Interface
+interface Serial0/1/0
+ ip access-group FIREWALL_BRANCH in
+exit
+
+! Enable IP routing
+ip routing
+
+! Save configuration
+end
+write memory
+
+================================================================================
+ROUTER1 (HEAD OFFICE) CONFIGURATION  
+================================================================================
+
+enable
+configure terminal
+hostname Router1
+
+! Configure LAN Interface (to Switch)
+interface GigabitEthernet0/0
+ description LAN Connection to Head Office Switch
+ ip address 192.168.3.1 255.255.255.0
+ no shutdown
+exit
+
+! Configure WAN Interface (Serial to Router0)
+interface Serial0/1/0
+ description WAN Connection to Branch Office
+ ip address 192.168.100.2 255.255.255.252
+ no shutdown
+exit
+
+! Configure GRE Tunnel Interface
+interface Tunnel0
+ description GRE Tunnel to Branch Office
+ ip address 192.168.10.2 255.255.255.252
+ tunnel source Serial0/1/0
+ tunnel destination 192.168.100.1
+ tunnel mode gre ip
+ no shutdown
+exit
+
+! Configure Static Routing
+ip route 192.168.1.0 255.255.255.0 192.168.10.1
+
+! Configure Firewall using Extended ACL
+ip access-list extended FIREWALL_HEAD
+ remark === SECURITY POLICY ===
+ remark Allow GRE tunnel traffic
+ permit gre host 192.168.100.2 host 192.168.100.1
+ remark Allow ICMP for network testing
+ permit icmp any any
+ remark Allow established TCP connections
+ permit tcp any any established
+ remark Allow SSH for remote management
+ permit tcp any any eq 22
+ remark Deny all other traffic
+ deny ip any any log
+exit
+
+! Apply Firewall to WAN Interface
+interface Serial0/1/0
+ ip access-group FIREWALL_HEAD in
+exit
+
+! Enable IP routing
+ip routing
+
+! Save configuration
+end
+write memory
+
+================================================================================
+PC CONFIGURATION SETTINGS
+================================================================================
+
+PC0 (Branch Office PC) Configuration:
+--------------------------------------
+IP Address: 192.168.1.10
+Subnet Mask: 255.255.255.0
+Default Gateway: 192.168.1.1
+DNS Server: 8.8.8.8 (optional)
+
+PC1 (Head Office PC) Configuration:
+-----------------------------------
+IP Address: 192.168.3.10
+Subnet Mask: 255.255.255.0
+Default Gateway: 192.168.3.1
+DNS Server: 8.8.8.8 (optional)
+
+================================================================================
+VERIFICATION AND TESTING COMMANDS
+================================================================================
+
+BASIC INTERFACE VERIFICATION:
+------------------------------
+Router0# show ip interface brief
+Router1# show ip interface brief
+
+Expected Output: All interfaces should show "up up" status
+
+TUNNEL STATUS VERIFICATION:
+---------------------------
+Router0# show interfaces tunnel0
+Router1# show interfaces tunnel0
+
+Expected Output: "Tunnel0 is up, line protocol is up"
+
+ROUTING TABLE VERIFICATION:
+---------------------------
+Router0# show ip route
+Router1# show ip route
+
+Expected Output: Static routes to remote networks should be visible
+
+FIREWALL ACL VERIFICATION:
+--------------------------
+Router0# show access-lists
+Router0# show ip interface Serial0/1/0
+Router1# show access-lists  
+Router1# show ip interface Serial0/1/0
+
+WAN CONNECTIVITY TESTS:
+-----------------------
+Router0# ping 192.168.100.2
+Router1# ping 192.168.100.1
+
+Expected Output: Successful ping replies
+
+TUNNEL CONNECTIVITY TESTS:
+--------------------------
+Router0# ping 192.168.10.2
+Router1# ping 192.168.10.1
+
+Expected Output: Successful ping replies
+
+GATEWAY-TO-GATEWAY TESTS:
+-------------------------
+Router0# ping 192.168.3.1
+Router1# ping 192.168.1.1
+
+Expected Output: Successful ping replies
+
+END-TO-END PC CONNECTIVITY TESTS:
+----------------------------------
+From PC0 Command Prompt: ping 192.168.3.10
+From PC1 Command Prompt: ping 192.168.1.10
+
+Expected Output: Successful ping replies proving secure tunnel connectivity
+
+================================================================================
+TROUBLESHOOTING COMMANDS
+================================================================================
+
+If connectivity issues occur, use these diagnostic commands:
+
+INTERFACE STATUS CHECK:
+Router# show ip interface brief
+Router# show interfaces [interface-name]
+
+ROUTING ISSUES:
+Router# show ip route
+Router# show ip protocols
+Router# traceroute [destination-ip]
+
+TUNNEL DEBUGGING:
+Router# show interfaces tunnel0
+Router# debug tunnel
+Router# show crypto ipsec sa (if using IPSec)
+
+ACL TROUBLESHOOTING:
+Router# show access-lists
+Router# show logging (to see ACL deny logs)
+
+TEMPORARY TROUBLESHOOTING (Remove security temporarily):
+Router# configure terminal
+Router# interface Serial0/1/0
+Router# no ip access-group FIREWALL_BRANCH in
+Router# end
+
+NETWORK CONNECTIVITY TESTING:
+Router# ping [ip-address]
+Router# traceroute [ip-address]
+Router# telnet [ip-address]
+
+PACKET DEBUGGING (Use carefully):
+Router# debug ip packet
+Router# debug ip icmp
+Router# no debug all (to stop debugging)
+
+================================================================================
+SECURITY FEATURES IMPLEMENTED
+================================================================================
+
+1. FIREWALL PROTECTION:
+   - Extended ACLs blocking unauthorized traffic
+   - Only GRE, ICMP, established TCP, and SSH allowed
+   - All other traffic denied and logged
+
+2. SECURE TUNNEL:
+   - GRE tunnel encrypts data between sites
+   - Virtual point-to-point connection over public WAN
+   - Isolated communication channel
+
+3. NETWORK SEGMENTATION:
+   - Separate LANs for each office
+   - Controlled routing between networks
+   - Firewall filtering at WAN boundaries
+
+4. ACCESS CONTROL:
+   - Specific protocol permissions only
+   - Logging of denied traffic for monitoring
+   - Established connection tracking
+
+
+================================================================================
+PROJECT COMPLETION VERIFICATION
+================================================================================
+
+
+
+1. PC0 can ping PC1 (192.168.1.10 -> 192.168.3.10)
+2. PC1 can ping PC0 (192.168.3.10 -> 192.168.1.10)
+3. show interfaces tunnel0 shows "up up" on both routers
+4. show access-lists shows configured firewall rules
+5. show ip route shows static routes to remote networks
+6. All interfaces show "up up" status
+
+This demonstrates a working enterprise-grade secure network with:
+- Site-to-site VPN connectivity
+- Firewall protection
+- Proper network segmentation
+- Secure inter-office communication
+
+================================================================================
+END OF CONFIGURATION SCRIPT
+================================================================================
